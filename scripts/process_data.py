@@ -731,40 +731,42 @@ def compute_instrument_analytics(records, p_headers, t_headers):
         'dos_subordinados': mean_eval('dos_subordinados'),
     }
 
-    # Rankings
-    quesito_stats = []
+    # Rankings (Consolidated by quesito name across all evaluator profiles - Option A)
+    q_groups = {}
     for meta in p_headers:
         k = meta['key']
+        q_name = meta['quesito'].strip()
+        norm_q = q_name.lower()
         vals = [r['questoes'].get(k) for r in records if r['questoes'].get(k) is not None]
         if vals:
-            quesito_stats.append({
-                'id': meta['id'],
-                'ambito': meta['ambito'],
-                'perfil': meta['perfil'],
-                'quesito': meta['quesito'],
-                'media': round(float(np.mean(vals)), 2),
-                'total_respostas': len(vals)
-            })
+            if norm_q not in q_groups:
+                q_groups[norm_q] = {
+                    'id': meta['id'],
+                    'ambito': meta['ambito'],
+                    'perfis': [],
+                    'quesito': q_name,
+                    'vals': []
+                }
+            if meta['perfil'] not in q_groups[norm_q]['perfis']:
+                q_groups[norm_q]['perfis'].append(meta['perfil'])
+            q_groups[norm_q]['vals'].extend(vals)
+
+    quesito_stats = []
+    for norm_q, g in q_groups.items():
+        quesito_stats.append({
+            'id': g['id'],
+            'ambito': g['ambito'],
+            'perfil': ', '.join(g['perfis']),
+            'quesito': g['quesito'],
+            'media': round(float(np.mean(g['vals'])), 2),
+            'total_respostas': len(g['vals'])
+        })
 
     sorted_desc = sorted(quesito_stats, key=lambda x: x['media'], reverse=True)
-    top5 = []
-    seen_top = set()
-    for item in sorted_desc:
-        if item['quesito'] not in seen_top:
-            seen_top.add(item['quesito'])
-            top5.append(item)
-            if len(top5) == 5:
-                break
+    top5 = sorted_desc[:5]
 
     sorted_asc = sorted(quesito_stats, key=lambda x: x['media'])
-    bottom5 = []
-    seen_bottom = set()
-    for item in sorted_asc:
-        if item['quesito'] not in seen_bottom:
-            seen_bottom.add(item['quesito'])
-            bottom5.append(item)
-            if len(bottom5) == 5:
-                break
+    bottom5 = sorted_asc[:5]
 
     # Distribuição por ciclo
     ciclo_counts = {'EI': 0, 'EFI': 0, 'EFII': 0, 'EM': 0, 'Transversal': 0}

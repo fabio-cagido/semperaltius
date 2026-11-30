@@ -170,31 +170,37 @@ export default function GestaoEspecialistasView({ data, unidade }: GestaoEspecia
       'Pares': safeAvg(r => r.dos_pares),
     };
 
-    // Rankings of questions
-    const qMap: Record<string, { vals: number[]; ambito: string; perfil: string; quesito: string }> = {};
+    // Rankings of questions (Consolidated by quesito name across all evaluator profiles - Option A)
+    const qMap: Record<string, { vals: number[]; ambito: string; perfis: Set<string>; quesito: string }> = {};
     filteredRecords.forEach(r => {
       Object.entries(r.questoes).forEach(([k, v]) => {
         if (v !== null && v > 0) {
-          if (!qMap[k]) {
-            const [perfil, ...rest] = k.split('::');
-            qMap[k] = {
+          const [perfil, ...rest] = k.split('::');
+          const quesitoName = (rest.join('::') || k).trim();
+          const normKey = quesitoName.toLowerCase();
+          if (!qMap[normKey]) {
+            qMap[normKey] = {
               vals: [],
-              perfil: perfil || 'Geral',
-              quesito: rest.join('::') || k,
+              perfis: new Set<string>(),
+              quesito: quesitoName,
               ambito: 'Instrumento'
             };
           }
-          qMap[k].vals.push(v);
+          if (perfil) {
+            qMap[normKey].perfis.add(perfil.trim());
+          }
+          qMap[normKey].vals.push(v);
         }
       });
     });
 
-    const ranked: RankedQuesito[] = Object.entries(qMap).map(([key, item], idx) => {
+    const ranked: RankedQuesito[] = Object.values(qMap).map((item, idx) => {
       const avg = Number((item.vals.reduce((a, b) => a + b, 0) / item.vals.length).toFixed(2));
+      const perfisList = Array.from(item.perfis).join(', ');
       return {
         id: idx + 1,
         ambito: item.ambito,
-        perfil: item.perfil,
+        perfil: perfisList || 'Geral',
         quesito: item.quesito,
         media: avg,
         total_respostas: item.vals.length
@@ -545,7 +551,7 @@ export default function GestaoEspecialistasView({ data, unidade }: GestaoEspecia
                     <div>
                       <div className="text-xs font-bold text-slate-800 leading-tight">{q.quesito}</div>
                       <div className="text-[10px] text-slate-500 mt-0.5">
-                        Perfil: <span className="font-semibold text-slate-600">[{q.perfil}]</span>
+                        Perfis: <span className="font-semibold text-slate-600">[{q.perfil}]</span>
                       </div>
                     </div>
                   </div>
@@ -584,7 +590,7 @@ export default function GestaoEspecialistasView({ data, unidade }: GestaoEspecia
                     <div>
                       <div className="text-xs font-bold text-slate-800 leading-tight">{q.quesito}</div>
                       <div className="text-[10px] text-slate-500 mt-0.5">
-                        Perfil: <span className="font-semibold text-slate-600">[{q.perfil}]</span>
+                        Perfis: <span className="font-semibold text-slate-600">[{q.perfil}]</span>
                       </div>
                     </div>
                   </div>
