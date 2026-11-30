@@ -128,7 +128,7 @@ COORD_MAP = {
     'Tatiana Salomão Eulalio de Souza': {'unidade': 'Curitiba', 'segmento': 'EM', 'segmentos_list': ['EM'], 'cargo': 'Coordenador de Ciclo'},
     'Adriana Jorge': {'unidade': 'Rio de Janeiro', 'segmento': 'EI', 'segmentos_list': ['EI'], 'cargo': 'Coordenador de Ciclo'},
     'Mariana Rigo': {'unidade': 'Rio de Janeiro', 'segmento': 'EFI', 'segmentos_list': ['EFI'], 'cargo': 'Coordenador de Ciclo'},
-    'Margareth R Paraguassu': {'unidade': 'Rio de Janeiro', 'segmento': 'EFII', 'segmentos_list': ['EFII'], 'cargo': 'Coordenador de Ciclo'},
+    'Margareth R Paraguassu': {'unidade': 'Rio de Janeiro', 'segmento': 'EFII/EM', 'segmentos_list': ['EFII', 'EM'], 'cargo': 'Coordenador de Ciclo'},
 }
 
 PSICO_MAP = {
@@ -136,7 +136,7 @@ PSICO_MAP = {
     'Rebeca Cardoso de Oliviera': {'unidade': 'Curitiba', 'segmento': 'EFI', 'segmentos_list': ['EFI'], 'cargo': 'Psicólogo Escolar'},
     'Adriana Pereira do Nascimento': {'unidade': 'Rio de Janeiro', 'segmento': 'EFI', 'segmentos_list': ['EFI'], 'cargo': 'Psicólogo Escolar'},
     'Andrea de Carvalho Constantino': {'unidade': 'Curitiba', 'segmento': 'EFII', 'segmentos_list': ['EFII'], 'cargo': 'Psicólogo Escolar'},
-    'Luise Kindel Monteiro': {'unidade': 'Rio de Janeiro', 'segmento': 'EFII', 'segmentos_list': ['EFII'], 'cargo': 'Psicólogo Escolar'},
+    'Luise Kindel Monteiro': {'unidade': 'Rio de Janeiro', 'segmento': 'EFII/EM', 'segmentos_list': ['EFII', 'EM'], 'cargo': 'Psicólogo Escolar'},
     'Quefli Rodrigues da Silva': {'unidade': 'Curitiba', 'segmento': 'EI', 'segmentos_list': ['EI'], 'cargo': 'Psicólogo Escolar'},
 }
 
