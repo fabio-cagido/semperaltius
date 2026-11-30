@@ -49,11 +49,10 @@ export default function CiclosView({ analytics, metadata, unidade }: CiclosViewP
 
   // Build Radar Data for the 5 Âmbitos (Novidade 2026 - Slides 13, 17, 21, 25)
   // Vertices = 5 Âmbitos
-  // Curves = Coordenador, Docentes, Psicólogo, Gestão de Inglês
+  // Curves = Coordenador, Docentes, Gestão de Inglês
   const radarAmbitosData = metadata.ambitos.map((amb) => {
     const docenteScore = currentCicloData.ambitos[amb] || 0;
     const coordScore = currentCicloData.cargos?.Coordenação?.[amb] ?? null;
-    const psicoScore = currentCicloData.cargos?.Psicólogos?.[amb] ?? null;
     const inglesScore = currentCicloData.cargos?.['Supervisão de Inglês']?.[amb] ?? null;
 
     return {
@@ -61,13 +60,11 @@ export default function CiclosView({ analytics, metadata, unidade }: CiclosViewP
       fullName: amb,
       'Docentes': docenteScore > 0 ? docenteScore : null,
       'Coordenador': coordScore && coordScore > 0 ? coordScore : null,
-      'Psicólogo': psicoScore && psicoScore > 0 ? psicoScore : null,
       'Gestão de Inglês': inglesScore && inglesScore > 0 ? inglesScore : null
     };
   });
 
   const hasCoord = Object.values(currentCicloData.cargos?.Coordenação || {}).some(v => v > 0);
-  const hasPsico = Object.values(currentCicloData.cargos?.Psicólogos || {}).some(v => v > 0);
   const hasIngles = Object.values(currentCicloData.cargos?.['Supervisão de Inglês'] || {}).some(v => v > 0);
 
   return (
@@ -199,7 +196,7 @@ export default function CiclosView({ analytics, metadata, unidade }: CiclosViewP
               Gráfico Aranha Comparativo por Âmbitos ({selectedCiclo})
             </h3>
             <p className="text-xs text-slate-500">
-              Sobreposição das curvas de desempenho nos 5 âmbitos: Coordenador, Docentes, Psicólogo e Supervisor de Inglês
+              Sobreposição das curvas de desempenho nos 5 âmbitos: Coordenador, Docentes e Gestão de Inglês
             </p>
           </div>
 
@@ -212,15 +209,6 @@ export default function CiclosView({ analytics, metadata, unidade }: CiclosViewP
             ) : (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-600 italic border border-slate-200">
                 <Info className="w-3 h-3" /> Coordenadores: Sem avaliados neste recorte
-              </span>
-            )}
-            {hasPsico ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 text-emerald-900 border border-emerald-200 font-medium">
-                Psicologia ativa ({selectedCiclo})
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-600 italic border border-slate-200">
-                <Info className="w-3 h-3" /> Psicólogos: Sem avaliados neste recorte
               </span>
             )}
             {hasIngles && (
@@ -273,18 +261,6 @@ export default function CiclosView({ analytics, metadata, unidade }: CiclosViewP
                   stroke="#D97706"
                   fill="#D97706"
                   fillOpacity={0.25}
-                  strokeWidth={2}
-                />
-              ) : null}
-
-              {/* Psicólogo Curve */}
-              {hasPsico ? (
-                <Radar
-                  name="Psicólogo"
-                  dataKey="Psicólogo"
-                  stroke="#10B981"
-                  fill="#10B981"
-                  fillOpacity={0.2}
                   strokeWidth={2}
                 />
               ) : null}
