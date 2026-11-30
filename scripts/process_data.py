@@ -143,7 +143,7 @@ PSICO_MAP = {
 INGLES_MAP = {
     'Ana Paula Nagamine Lucca': {'unidade': 'Curitiba', 'segmento': 'EI', 'segmentos_list': ['EI'], 'cargo': 'Supervisor de Inglês'},
     'Luma Marchi': {'unidade': 'Curitiba', 'segmento': 'EFI', 'segmentos_list': ['EFI'], 'cargo': 'Supervisor de Inglês'},
-    'Malena Areal Calvano Souza': {'unidade': 'Rio de Janeiro', 'segmento': 'EI/EFI', 'segmentos_list': ['EI', 'EFI'], 'cargo': 'Supervisor de Inglês'},
+    'Malena Areal Calvano Souza': {'unidade': 'Rio de Janeiro', 'segmento': 'EFI', 'segmentos_list': ['EFI'], 'cargo': 'Supervisor de Inglês'},
     'Igor Guilherme Romko': {'unidade': 'Curitiba', 'segmento': 'EFII/EM', 'segmentos_list': ['EFII', 'EM'], 'cargo': 'Coordenador Geral de Inglês'},
     'Fernanda Macena Siqueira': {'unidade': 'Rio de Janeiro', 'segmento': 'EFII/EM', 'segmentos_list': ['EFII', 'EM'], 'cargo': 'Coordenador Geral de Inglês'},
 }
