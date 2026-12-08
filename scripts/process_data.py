@@ -400,8 +400,10 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
                 return 'lider'
             elif p == 'Autoavaliação':
                 return 'autoavaliacao'
-            elif p in ('Psicólogas', 'Professores'):
-                return 'pares_psicologos'
+            elif p == 'Psicólogas':
+                return 'psicologas'
+            elif p == 'Professores':
+                return 'professores'
         return 'outros'
 
     # 1. Group questions by (ambito, quesito) preserving order of appearance
@@ -417,6 +419,8 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
                 'lider': [],
                 'autoavaliacao': [],
                 'pares_psicologos': [],
+                'psicologas': [],
+                'professores': [],
                 'alunos': []
             }
         val = questoes_dict.get(m['key'])
@@ -424,6 +428,9 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
             mapped = map_profile(m['perfil'])
             if mapped == 'lider_and_pares':
                 indicator_groups[g_key]['lider'].append(val)
+                indicator_groups[g_key]['pares_psicologos'].append(val)
+            elif mapped in ('psicologas', 'professores'):
+                indicator_groups[g_key][mapped].append(val)
                 indicator_groups[g_key]['pares_psicologos'].append(val)
             elif mapped in indicator_groups[g_key]:
                 indicator_groups[g_key][mapped].append(val)
@@ -434,6 +441,8 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
         v_lider = round(float(np.mean(grp['lider'])), 2) if grp['lider'] else None
         v_auto = round(float(np.mean(grp['autoavaliacao'])), 2) if grp['autoavaliacao'] else None
         v_pares = round(float(np.mean(grp['pares_psicologos'])), 2) if grp['pares_psicologos'] else None
+        v_psico = round(float(np.mean(grp['psicologas'])), 2) if grp['psicologas'] else None
+        v_prof = round(float(np.mean(grp['professores'])), 2) if grp['professores'] else None
         v_alunos = round(float(np.mean(grp['alunos'])), 2) if grp['alunos'] else None
 
         # Media geral do quesito
@@ -443,7 +452,7 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
             all_vals = grp['lider'] + grp['autoavaliacao'] + grp['pares_psicologos'] + grp['alunos']
         v_media = round(float(np.mean(all_vals)), 2) if all_vals else None
 
-        indicadores.append({
+        ind_item = {
             'codigo': f"IND-{idx:02d}",
             'enunciado': q_name,
             'ambito': amb,
@@ -452,7 +461,11 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
             'pares_psicologos': v_pares,
             'alunos': v_alunos,
             'media': v_media
-        })
+        }
+        if mode == 'gestao':
+            ind_item['psicologas'] = v_psico
+            ind_item['professores'] = v_prof
+        indicadores.append(ind_item)
 
     # 2. Group by ambito and evaluator profile
     ambitos_por_avaliador = {}
@@ -460,6 +473,8 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
         amb_lider = []
         amb_auto = []
         amb_pares = []
+        amb_psico = []
+        amb_prof = []
         amb_alunos = []
         for m in meta_list:
             if m['ambito'] != amb:
@@ -477,12 +492,20 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
                 amb_auto.append(val)
             elif mapped == 'pares_psicologos':
                 amb_pares.append(val)
+            elif mapped == 'psicologas':
+                amb_psico.append(val)
+                amb_pares.append(val)
+            elif mapped == 'professores':
+                amb_prof.append(val)
+                amb_pares.append(val)
             elif mapped == 'alunos':
                 amb_alunos.append(val)
 
         v_lider = round(float(np.mean(amb_lider)), 2) if amb_lider else None
         v_auto = round(float(np.mean(amb_auto)), 2) if amb_auto else None
         v_pares = round(float(np.mean(amb_pares)), 2) if amb_pares else None
+        v_psico = round(float(np.mean(amb_psico)), 2) if amb_psico else None
+        v_prof = round(float(np.mean(amb_prof)), 2) if amb_prof else None
         v_alunos = round(float(np.mean(amb_alunos)), 2) if amb_alunos else None
 
         geral_val = topicos_dict.get(amb)
@@ -502,13 +525,17 @@ def build_individual_details(questoes_dict, meta_list, ambitos_list, topicos_dic
             combined = amb_lider + amb_auto + (amb_pares if mode != 'psicologos' else []) + amb_alunos
             geral_val = round(float(np.mean(combined)), 2) if combined else None
 
-        ambitos_por_avaliador[amb] = {
+        amb_item = {
             'lider': v_lider,
             'autoavaliacao': v_auto,
             'pares_psicologos': v_pares,
             'alunos': v_alunos,
             'geral': geral_val
         }
+        if mode == 'gestao':
+            amb_item['psicologas'] = v_psico
+            amb_item['professores'] = v_prof
+        ambitos_por_avaliador[amb] = amb_item
 
     return ambitos_por_avaliador, indicadores
 

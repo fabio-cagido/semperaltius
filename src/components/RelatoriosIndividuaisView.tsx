@@ -45,7 +45,10 @@ export interface UnifiedColaborador {
   autoavaliacao: number | null;
   do_lider: number | null;
   pares_psicologos: number | null;
+  psicologas: number | null;
+  professores: number | null;
   alunos: number | null;
+  usaProfessoresEPsicologas: boolean;
   ambitos_order: string[];
   ambitos_por_avaliador: Record<string, AmbitoPorAvaliador>;
   indicadores: IndicadorIndividual[];
@@ -281,7 +284,7 @@ function AmbitoBarChartCard({
  * Works deterministically both on screen and in multi-page batch PDF print.
  */
 interface RadarSeriesConfig {
-  key: 'lider' | 'autoavaliacao' | 'pares_psicologos' | 'alunos';
+  key: 'lider' | 'autoavaliacao' | 'pares_psicologos' | 'psicologas' | 'professores' | 'alunos';
   label: string;
   color: string;
   fillOpacity: number;
@@ -494,6 +497,23 @@ export function RelatorioIndividualSheet({
     );
   }, [colab]);
 
+  // Check if Gestão/Coordenadores has separated Psicólogas & Professores evaluations
+  const hasPsicologas = useMemo(() => {
+    if (!colab.usaProfessoresEPsicologas) return false;
+    if (colab.psicologas !== null && colab.psicologas > 0) return true;
+    return Object.values(colab.ambitos_por_avaliador).some(
+      (a) => a.psicologas !== null && a.psicologas !== undefined && a.psicologas > 0
+    );
+  }, [colab]);
+
+  const hasProfessores = useMemo(() => {
+    if (!colab.usaProfessoresEPsicologas) return false;
+    if (colab.professores !== null && colab.professores > 0) return true;
+    return Object.values(colab.ambitos_por_avaliador).some(
+      (a) => a.professores !== null && a.professores !== undefined && a.professores > 0
+    );
+  }, [colab]);
+
   // Top 5 and Bottom 5 indicators sorted by consolidated media
   const { top5, bottom5 } = useMemo(() => {
     const valid = colab.indicadores.filter((ind) => ind.media !== null && ind.media > 0);
@@ -505,30 +525,49 @@ export function RelatorioIndividualSheet({
     };
   }, [colab.indicadores]);
 
-  // Radar 1 Series: Todos os Avaliadores (Líder, Autoavaliação, Outros/Psicólogos e Pares, Alunos when applicable)
+  // Radar 1 Series: Todos os Avaliadores
   const radar1Series = useMemo<RadarSeriesConfig[]>(() => {
     const list: RadarSeriesConfig[] = [
       { key: 'lider', label: 'Líder', color: '#1E56A0', fillOpacity: 0.18 },
       { key: 'autoavaliacao', label: 'Autoavaliação', color: '#F59E0B', fillOpacity: 0.16 }
     ];
-    if (hasPares) {
-      list.push({
-        key: 'pares_psicologos',
-        label: 'Outros (Psicólogos e Pares)',
-        color: '#10B981',
-        fillOpacity: 0.16
-      });
-    }
-    if (hasAlunos) {
-      list.push({
-        key: 'alunos',
-        label: 'Alunos',
-        color: '#8B5CF6',
-        fillOpacity: 0.18
-      });
+    if (colab.usaProfessoresEPsicologas) {
+      if (hasPsicologas) {
+        list.push({
+          key: 'psicologas',
+          label: 'Psicólogas',
+          color: '#10B981',
+          fillOpacity: 0.16
+        });
+      }
+      if (hasProfessores) {
+        list.push({
+          key: 'professores',
+          label: 'Professores',
+          color: '#8B5CF6',
+          fillOpacity: 0.18
+        });
+      }
+    } else {
+      if (hasPares) {
+        list.push({
+          key: 'pares_psicologos',
+          label: 'Outros (Psicólogos e Pares)',
+          color: '#10B981',
+          fillOpacity: 0.16
+        });
+      }
+      if (hasAlunos) {
+        list.push({
+          key: 'alunos',
+          label: 'Alunos',
+          color: '#8B5CF6',
+          fillOpacity: 0.18
+        });
+      }
     }
     return list;
-  }, [hasPares, hasAlunos]);
+  }, [colab.usaProfessoresEPsicologas, hasPsicologas, hasProfessores, hasPares, hasAlunos]);
 
   // Radar 2 Series: Alinhamento Líder vs. Autoavaliação
   const radar2Series: RadarSeriesConfig[] = [
@@ -709,15 +748,31 @@ export function RelatorioIndividualSheet({
                 </span>
               </div>
               <div className="bg-white p-2.5 rounded-xl border border-slate-200/80 text-center">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">Psicólogos / Pares</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  {colab.usaProfessoresEPsicologas ? 'Psicólogas' : 'Psicólogos / Pares'}
+                </span>
                 <span className="text-sm font-extrabold text-slate-800">
-                  {colab.pares_psicologos !== null ? colab.pares_psicologos.toFixed(2).replace('.', ',') : 'N/A'}
+                  {colab.usaProfessoresEPsicologas
+                    ? colab.psicologas !== null
+                      ? colab.psicologas.toFixed(2).replace('.', ',')
+                      : 'N/A'
+                    : colab.pares_psicologos !== null
+                    ? colab.pares_psicologos.toFixed(2).replace('.', ',')
+                    : 'N/A'}
                 </span>
               </div>
               <div className="bg-white p-2.5 rounded-xl border border-slate-200/80 text-center">
-                <span className="text-[10px] font-bold uppercase text-slate-400 block">Alunos</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                  {colab.usaProfessoresEPsicologas ? 'Professores' : 'Alunos'}
+                </span>
                 <span className="text-sm font-extrabold text-purple-800">
-                  {hasAlunos && colab.alunos !== null ? colab.alunos.toFixed(2).replace('.', ',') : 'N/A'}
+                  {colab.usaProfessoresEPsicologas
+                    ? colab.professores !== null
+                      ? colab.professores.toFixed(2).replace('.', ',')
+                      : 'N/A'
+                    : hasAlunos && colab.alunos !== null
+                    ? colab.alunos.toFixed(2).replace('.', ',')
+                    : 'N/A'}
                 </span>
               </div>
             </div>
@@ -933,7 +988,17 @@ export function RelatorioIndividualSheet({
                 4. Gráfico Aranha 1 — Visão 360º Completa
               </span>
               <span className="text-[10px] font-semibold text-slate-500">
-                {hasAlunos ? 'Inclui Eixo Alunos' : 'Sem Eixo Alunos (N/A ao ciclo/cargo)'}
+                {colab.usaProfessoresEPsicologas
+                  ? hasProfessores && hasPsicologas
+                    ? 'Inclui Professores e Psicólogas'
+                    : hasProfessores
+                    ? 'Inclui Eixo Professores'
+                    : hasPsicologas
+                    ? 'Inclui Eixo Psicólogas'
+                    : 'Perfis Aplicáveis'
+                  : hasAlunos
+                  ? 'Inclui Eixo Alunos'
+                  : 'Sem Eixo Alunos (N/A ao ciclo/cargo)'}
               </span>
             </div>
             <p className="text-[11px] text-slate-600">
@@ -955,8 +1020,17 @@ export function RelatorioIndividualSheet({
                   <th className="py-1.5 px-2.5 text-left">Âmbito</th>
                   <th className="py-1.5 px-2 text-center text-[#1E56A0]">Líder</th>
                   <th className="py-1.5 px-2 text-center text-amber-600">Auto</th>
-                  {hasPares && <th className="py-1.5 px-2 text-center text-emerald-700">Outros/Pares</th>}
-                  {hasAlunos && <th className="py-1.5 px-2 text-center text-purple-700">Alunos</th>}
+                  {colab.usaProfessoresEPsicologas ? (
+                    <>
+                      {hasPsicologas && <th className="py-1.5 px-2 text-center text-emerald-700">Psicólogas</th>}
+                      {hasProfessores && <th className="py-1.5 px-2 text-center text-purple-700">Professores</th>}
+                    </>
+                  ) : (
+                    <>
+                      {hasPares && <th className="py-1.5 px-2 text-center text-emerald-700">Outros/Pares</th>}
+                      {hasAlunos && <th className="py-1.5 px-2 text-center text-purple-700">Alunos</th>}
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -971,15 +1045,32 @@ export function RelatorioIndividualSheet({
                       <td className="py-1.5 px-2 text-center font-bold text-slate-800">
                         {row?.autoavaliacao?.toFixed(2).replace('.', ',') ?? '-'}
                       </td>
-                      {hasPares && (
-                        <td className="py-1.5 px-2 text-center font-bold text-slate-800">
-                          {row?.pares_psicologos?.toFixed(2).replace('.', ',') ?? '-'}
-                        </td>
-                      )}
-                      {hasAlunos && (
-                        <td className="py-1.5 px-2 text-center font-bold text-purple-800">
-                          {row?.alunos?.toFixed(2).replace('.', ',') ?? '-'}
-                        </td>
+                      {colab.usaProfessoresEPsicologas ? (
+                        <>
+                          {hasPsicologas && (
+                            <td className="py-1.5 px-2 text-center font-bold text-emerald-800">
+                              {row?.psicologas?.toFixed(2).replace('.', ',') ?? '-'}
+                            </td>
+                          )}
+                          {hasProfessores && (
+                            <td className="py-1.5 px-2 text-center font-bold text-purple-800">
+                              {row?.professores?.toFixed(2).replace('.', ',') ?? '-'}
+                            </td>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {hasPares && (
+                            <td className="py-1.5 px-2 text-center font-bold text-slate-800">
+                              {row?.pares_psicologos?.toFixed(2).replace('.', ',') ?? '-'}
+                            </td>
+                          )}
+                          {hasAlunos && (
+                            <td className="py-1.5 px-2 text-center font-bold text-purple-800">
+                              {row?.alunos?.toFixed(2).replace('.', ',') ?? '-'}
+                            </td>
+                          )}
+                        </>
                       )}
                     </tr>
                   );
@@ -1120,8 +1211,17 @@ export function RelatorioIndividualSheet({
                   <th className="py-2.5 px-3 text-left">Indicador / Quesito Avaliado</th>
                   <th className="py-2.5 px-2.5 text-center">Líder</th>
                   <th className="py-2.5 px-2.5 text-center">Autoavaliação</th>
-                  <th className="py-2.5 px-2.5 text-center">Pares / Psicólogos</th>
-                  {hasAlunos && <th className="py-2.5 px-2.5 text-center">Alunos</th>}
+                  {colab.usaProfessoresEPsicologas ? (
+                    <>
+                      {hasPsicologas && <th className="py-2.5 px-2.5 text-center">Psicólogas</th>}
+                      {hasProfessores && <th className="py-2.5 px-2.5 text-center">Professores</th>}
+                    </>
+                  ) : (
+                    <>
+                      <th className="py-2.5 px-2.5 text-center">Pares / Psicólogos</th>
+                      {hasAlunos && <th className="py-2.5 px-2.5 text-center">Alunos</th>}
+                    </>
+                  )}
                   <th className="py-2.5 px-3 text-center bg-blue-50 text-blue-950">Média Final</th>
                 </tr>
               </thead>
@@ -1137,13 +1237,34 @@ export function RelatorioIndividualSheet({
                     <td className="py-2 px-2.5 text-center font-semibold text-slate-800">
                       {ind.autoavaliacao !== null ? ind.autoavaliacao.toFixed(2).replace('.', ',') : '-'}
                     </td>
-                    <td className="py-2 px-2.5 text-center font-semibold text-slate-800">
-                      {ind.pares_psicologos !== null ? ind.pares_psicologos.toFixed(2).replace('.', ',') : '-'}
-                    </td>
-                    {hasAlunos && (
-                      <td className="py-2 px-2.5 text-center font-semibold text-purple-800">
-                        {ind.alunos !== null ? ind.alunos.toFixed(2).replace('.', ',') : '-'}
-                      </td>
+                    {colab.usaProfessoresEPsicologas ? (
+                      <>
+                        {hasPsicologas && (
+                          <td className="py-2 px-2.5 text-center font-semibold text-emerald-800">
+                            {ind.psicologas !== null && ind.psicologas !== undefined
+                              ? ind.psicologas.toFixed(2).replace('.', ',')
+                              : '-'}
+                          </td>
+                        )}
+                        {hasProfessores && (
+                          <td className="py-2 px-2.5 text-center font-semibold text-purple-800">
+                            {ind.professores !== null && ind.professores !== undefined
+                              ? ind.professores.toFixed(2).replace('.', ',')
+                              : '-'}
+                          </td>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <td className="py-2 px-2.5 text-center font-semibold text-slate-800">
+                          {ind.pares_psicologos !== null ? ind.pares_psicologos.toFixed(2).replace('.', ',') : '-'}
+                        </td>
+                        {hasAlunos && (
+                          <td className="py-2 px-2.5 text-center font-semibold text-purple-800">
+                            {ind.alunos !== null ? ind.alunos.toFixed(2).replace('.', ',') : '-'}
+                          </td>
+                        )}
+                      </>
                     )}
                     <td className="py-2 px-3 text-center font-black text-blue-900 bg-blue-50/40">
                       {ind.media !== null ? ind.media.toFixed(2).replace('.', ',') : '-'}
@@ -1187,7 +1308,10 @@ export function buildUnifiedColaboradoresList(data: DashboardData): UnifiedColab
       autoavaliacao: av.autoavaliação,
       do_lider: av.do_líder,
       pares_psicologos: paresVal,
+      psicologas: null,
+      professores: null,
       alunos: av.dos_subordinados,
+      usaProfessoresEPsicologas: false,
       ambitos_order: data.metadata.ambitos,
       ambitos_por_avaliador: av.ambitos_por_avaliador || {},
       indicadores: av.indicadores || []
@@ -1234,6 +1358,7 @@ export function buildUnifiedColaboradoresList(data: DashboardData): UnifiedColab
           pool.ambitos.length > 0 ? pool.ambitos : Object.keys(rec.topicos || {});
 
         const rawLider = rec.lider && rec.lider.trim() && rec.lider.trim() !== '-' ? rec.lider.trim() : null;
+        const usesSplitProfiles = pool.key !== 'psicologos';
 
         list.push({
           id: `gestao-${pool.key}-${idx}`,
@@ -1251,7 +1376,10 @@ export function buildUnifiedColaboradoresList(data: DashboardData): UnifiedColab
           autoavaliacao: rec.autoavaliacao,
           do_lider: rec.do_lider,
           pares_psicologos: paresAvg,
+          psicologas: usesSplitProfiles ? (rec.outros ?? null) : null,
+          professores: usesSplitProfiles ? (rec.dos_subordinados ?? null) : null,
           alunos: null,
+          usaProfessoresEPsicologas: usesSplitProfiles,
           ambitos_order: ambitosOrder,
           ambitos_por_avaliador: rec.ambitos_por_avaliador || {},
           indicadores: rec.indicadores || []
