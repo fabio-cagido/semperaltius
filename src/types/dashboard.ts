@@ -109,8 +109,6 @@ export interface AmbitoPorAvaliador {
   lider: number | null;
   autoavaliacao: number | null;
   pares_psicologos: number | null;
-  psicologas?: number | null;
-  professores?: number | null;
   alunos: number | null;
   geral: number | null;
 }
@@ -122,8 +120,6 @@ export interface IndicadorIndividual {
   lider: number | null;
   autoavaliacao: number | null;
   pares_psicologos: number | null;
-  psicologas?: number | null;
-  professores?: number | null;
   alunos: number | null;
   media: number | null;
 }
