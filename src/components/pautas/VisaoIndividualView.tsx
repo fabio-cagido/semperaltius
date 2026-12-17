@@ -6,6 +6,7 @@ import {
   SegmentoFilter,
   StudentEvaluated,
   TurmaFilter,
+  UnidadeFilter,
 } from '@/types/pautas';
 import {
   filterPending,
@@ -33,12 +34,14 @@ import {
 
 interface VisaoIndividualViewProps {
   data: PautasDataset;
+  unidade: UnidadeFilter;
   segmento: SegmentoFilter;
   turma: TurmaFilter;
 }
 
 export default function VisaoIndividualView({
   data,
+  unidade,
   segmento,
   turma,
 }: VisaoIndividualViewProps) {
@@ -46,16 +49,16 @@ export default function VisaoIndividualView({
   const [selectedId, setSelectedId] = useState<string>('');
 
   const filteredEvaluated = useMemo(() => {
-    return filterStudents(data.students, segmento, turma).filter((s) =>
+    return filterStudents(data.students, unidade, segmento, turma).filter((s) =>
       s.name.toLowerCase().includes(searchTerm.toLowerCase().trim())
     );
-  }, [data.students, segmento, turma, searchTerm]);
+  }, [data.students, unidade, segmento, turma, searchTerm]);
 
   const filteredPending = useMemo(() => {
-    return filterPending(data.pendingStudents, segmento, turma).filter((s) =>
+    return filterPending(data.pendingStudents, unidade, segmento, turma).filter((s) =>
       s.name.toLowerCase().includes(searchTerm.toLowerCase().trim())
     );
-  }, [data.pendingStudents, segmento, turma, searchTerm]);
+  }, [data.pendingStudents, unidade, segmento, turma, searchTerm]);
 
   // Auto-select first student when filter changes or initial load
   useEffect(() => {
@@ -72,7 +75,7 @@ export default function VisaoIndividualView({
     [data.students, selectedId, filteredEvaluated]
   );
 
-  const classInfo = selectedStudent ? data.classes[selectedStudent.turma] : null;
+  const classInfo = selectedStudent ? data.classes[selectedStudent.turmaKey] : null;
 
   // Comparison chart data: Student vs Class Average across 4 fields
   const comparisonChartData = useMemo(() => {
@@ -86,7 +89,7 @@ export default function VisaoIndividualView({
           : f.key === 'visomotora'
           ? 'Visomotora'
           : 'Lúdico Social',
-      aluno: selectedStudent.fields[f.key].pct,
+      aluno: selectedStudent.fields[f.key].pct ?? 0,
       turma: classInfo.fieldAvgs[f.key],
     }));
   }, [data.metadata.fields, selectedStudent, classInfo]);
@@ -155,7 +158,7 @@ export default function VisaoIndividualView({
                         isSelected ? 'text-blue-200' : 'text-slate-500'
                       }`}
                     >
-                      {st.turma} • {st.segmento} • {st.age ?? '—'} anos
+                      {st.turma} ({st.unidade === 'Curitiba' ? 'CWB' : 'RJ'}) • {st.segmento} • {st.age ?? '—'} anos
                     </div>
                   </div>
                   <span
@@ -217,7 +220,7 @@ export default function VisaoIndividualView({
                   </h2>
                   <p className="text-xs text-slate-600 mt-0.5">
                     Turma <strong>{selectedStudent.turma}</strong> ({selectedStudent.segmento}) •
-                    Idade: <strong>{selectedStudent.age ?? '—'} anos</strong> • Colégio Everest Rio de Janeiro
+                    Idade: <strong>{selectedStudent.age ?? '—'} anos</strong> • Colégio Everest {selectedStudent.unidade}
                   </p>
                 </div>
               </div>
@@ -255,7 +258,8 @@ export default function VisaoIndividualView({
                 {data.metadata.fields.map((f) => {
                   const stField = selectedStudent.fields[f.key];
                   const clsAvg = classInfo.fieldAvgs[f.key];
-                  const diff = stField.pct - clsAvg;
+                  const pctVal = stField.pct;
+                  const diff = pctVal !== null ? pctVal - clsAvg : null;
                   return (
                     <div
                       key={f.key}
@@ -264,7 +268,7 @@ export default function VisaoIndividualView({
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="font-bold text-everest-navy">{f.label}</span>
                         <span className="font-bold text-slate-800">
-                          {stField.pct.toFixed(1)}%{' '}
+                          {pctVal !== null ? `${pctVal.toFixed(1)}%` : 'N/A'}{' '}
                           <span className="text-[11px] font-normal text-slate-500">
                             ({stField.achieved}/{stField.total})
                           </span>
@@ -273,18 +277,22 @@ export default function VisaoIndividualView({
                       <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                         <div
                           className="h-full bg-everest-blue rounded-full"
-                          style={{ width: `${stField.pct}%` }}
+                          style={{ width: `${pctVal ?? 0}%` }}
                         />
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
                         <span>Média da turma: {clsAvg.toFixed(1)}%</span>
-                        <span
-                          className={`font-semibold ${
-                            diff >= 0 ? 'text-emerald-700' : 'text-everest-red'
-                          }`}
-                        >
-                          {diff >= 0 ? `+${diff.toFixed(1)} p.p.` : `${diff.toFixed(1)} p.p.`}
-                        </span>
+                        {diff !== null ? (
+                          <span
+                            className={`font-semibold ${
+                              diff >= 0 ? 'text-emerald-700' : 'text-everest-red'
+                            }`}
+                          >
+                            {diff >= 0 ? `+${diff.toFixed(1)} p.p.` : `${diff.toFixed(1)} p.p.`}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Sem itens respondidos</span>
+                        )}
                       </div>
                     </div>
                   );

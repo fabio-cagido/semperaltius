@@ -2,17 +2,19 @@
 
 import React, { useMemo } from 'react';
 import {
+  ClassSummary,
   PautasDataset,
   SegmentoFilter,
-  TurmaCode,
   TurmaFilter,
+  UnidadeFilter,
 } from '@/types/pautas';
 import {
   computeFilteredSummary,
   filterPending,
-  getAllowedTurmas,
+  formatClassLabel,
+  getAvailableClasses,
+  getClassColor,
   getPctBadgeStyle,
-  TURMA_COLORS,
 } from '@/lib/pautasUtils';
 import {
   AlertTriangle,
@@ -34,31 +36,35 @@ import {
 
 interface CenarioGeralViewProps {
   data: PautasDataset;
+  unidade: UnidadeFilter;
   segmento: SegmentoFilter;
   turma: TurmaFilter;
 }
 
 export default function CenarioGeralView({
   data,
+  unidade,
   segmento,
   turma,
 }: CenarioGeralViewProps) {
   const summary = useMemo(
-    () => computeFilteredSummary(data, segmento, turma),
-    [data, segmento, turma]
+    () => computeFilteredSummary(data, unidade, segmento, turma),
+    [data, unidade, segmento, turma]
   );
 
-  const visibleTurmas: TurmaCode[] = useMemo(() => {
-    const allowed = getAllowedTurmas(segmento);
-    return turma === 'Todas' ? allowed : allowed.filter((t) => t === turma);
-  }, [segmento, turma]);
+  const visibleClasses: ClassSummary[] = useMemo(() => {
+    const allowed = getAvailableClasses(data, unidade, segmento);
+    return turma === 'Todas' ? allowed : allowed.filter((c) => c.key === turma);
+  }, [data, unidade, segmento, turma]);
+
+  const showUnidadeSuffix = unidade === 'Todas';
 
   const pendingList = useMemo(
-    () => filterPending(data.pendingStudents, segmento, turma),
-    [data.pendingStudents, segmento, turma]
+    () => filterPending(data.pendingStudents, unidade, segmento, turma),
+    [data.pendingStudents, unidade, segmento, turma]
   );
 
-  // Grouped bar chart data: 4 fields on X-axis, each visible turma as a series
+  // Grouped bar chart data: 4 fields on X-axis, each visible class as a series
   const fieldsChartData = useMemo(() => {
     return data.metadata.fields.map((field) => {
       const row: Record<string, string | number> = {
@@ -72,32 +78,32 @@ export default function CenarioGeralView({
             ? 'Coord. Visomotora'
             : 'Comp. Lúdico Social',
       };
-      for (const t of visibleTurmas) {
-        row[t] = data.classes[t].fieldAvgs[field.key];
+      for (const cls of visibleClasses) {
+        row[cls.key] = cls.fieldAvgs[field.key];
       }
       return row;
     });
-  }, [data, visibleTurmas]);
+  }, [data, visibleClasses]);
 
-  // Age distribution chart data: ages 4, 5, 6
+  // Age distribution chart data: ages 4, 5, 6, 7
   const ageChartData = useMemo(() => {
-    const ages = ['4', '5', '6'];
+    const ages = ['4', '5', '6', '7'];
     return ages
       .map((age) => {
         const row: Record<string, string | number> = {
           idade: `${age} anos`,
         };
         let totalAge = 0;
-        for (const t of visibleTurmas) {
-          const val = data.classes[t].ageDistribution[age] || 0;
-          row[t] = val;
+        for (const cls of visibleClasses) {
+          const val = cls.ageDistribution[age] || 0;
+          row[cls.key] = val;
           totalAge += val;
         }
         return { row, totalAge };
       })
       .filter((item) => item.totalAge > 0)
       .map((item) => item.row);
-  }, [data, visibleTurmas]);
+  }, [visibleClasses]);
 
   return (
     <div className="space-y-6">
@@ -251,12 +257,12 @@ export default function CenarioGeralView({
                   wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
                   formatter={(value) => `Turma ${value}`}
                 />
-                {visibleTurmas.map((t) => (
+                {visibleClasses.map((cls, idx) => (
                   <Bar
-                    key={t}
-                    dataKey={t}
-                    name={t}
-                    fill={TURMA_COLORS[t]}
+                    key={cls.key}
+                    dataKey={cls.key}
+                    name={formatClassLabel(cls, showUnidadeSuffix)}
+                    fill={getClassColor(cls.key, idx)}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={36}
                   />
@@ -307,13 +313,13 @@ export default function CenarioGeralView({
                   wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
                   formatter={(value) => `Turma ${value}`}
                 />
-                {visibleTurmas.map((t) => (
+                {visibleClasses.map((cls, idx) => (
                   <Bar
-                    key={t}
-                    dataKey={t}
-                    name={t}
+                    key={cls.key}
+                    dataKey={cls.key}
+                    name={formatClassLabel(cls, showUnidadeSuffix)}
                     stackId="age"
-                    fill={TURMA_COLORS[t]}
+                    fill={getClassColor(cls.key, idx)}
                     radius={[3, 3, 0, 0]}
                     maxBarSize={42}
                   />
@@ -341,6 +347,7 @@ export default function CenarioGeralView({
             <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
               <tr>
                 <th className="px-5 py-3 font-bold">Turma</th>
+                {showUnidadeSuffix && <th className="px-4 py-3 font-bold">Unidade</th>}
                 <th className="px-4 py-3 font-bold">Segmento</th>
                 <th className="px-4 py-3 font-bold text-center">Avaliados</th>
                 <th className="px-4 py-3 font-bold text-center">Pendentes</th>
@@ -352,19 +359,21 @@ export default function CenarioGeralView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleTurmas.map((t) => {
-                const cls = data.classes[t];
+              {visibleClasses.map((cls, idx) => {
                 return (
-                  <tr key={t} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={cls.key} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-5 py-3.5 font-bold text-everest-navy">
                       <span className="inline-flex items-center gap-2">
                         <span
                           className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: TURMA_COLORS[t] }}
+                          style={{ backgroundColor: getClassColor(cls.key, idx) }}
                         />
                         {cls.turma}
                       </span>
                     </td>
+                    {showUnidadeSuffix && (
+                      <td className="px-4 py-3.5 text-slate-600 font-medium">{cls.unidade}</td>
+                    )}
                     <td className="px-4 py-3.5 text-slate-600 font-medium">{cls.segmento}</td>
                     <td className="px-4 py-3.5 text-center font-semibold text-slate-800">
                       {cls.evaluatedCount}

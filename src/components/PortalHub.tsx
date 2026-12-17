@@ -117,7 +117,7 @@ export default function PortalHub({
               <ul className="mt-5 space-y-2 text-xs text-slate-600">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Escopo: {currentUser.role === 'admin' ? 'Curitiba & Rio de Janeiro' : 'Unidade Rio de Janeiro'}</span>
+                  <span>Escopo: {currentUser.role === 'admin' ? 'Curitiba & Rio de Janeiro' : currentUser.role === 'unit_curitiba' ? 'Unidade Curitiba' : 'Unidade Rio de Janeiro'}</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -145,7 +145,11 @@ export default function PortalHub({
                   <Baby className="w-7 h-7" />
                 </div>
                 <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-red-50 text-[#B91C1C] border border-red-200">
-                  Educação Infantil • RJ
+                  {currentUser.role === 'admin'
+                    ? 'Educação Infantil • CWB & RJ'
+                    : currentUser.role === 'unit_curitiba'
+                    ? 'Educação Infantil • Curitiba'
+                    : 'Educação Infantil • Rio de Janeiro'}
                 </span>
               </div>
 
@@ -153,7 +157,11 @@ export default function PortalHub({
                 Pautas Maturativas
               </h3>
               <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                Acompanhamento do desenvolvimento infantil nas turmas de Kinder IV (K4A, K4B) e Kinder V (K5A, K5B) nos 4 campos maturativos da Rede Semper Altius.
+                {currentUser.role === 'unit_curitiba'
+                  ? 'Acompanhamento do desenvolvimento infantil nas turmas de Kinder IV (K4AM, K4BM, K4ATT) e Kinder V (K5A, K5B, K5C) nos 4 campos maturativos da Rede Semper Altius.'
+                  : currentUser.role === 'unit_rio'
+                  ? 'Acompanhamento do desenvolvimento infantil nas turmas de Kinder IV (K4A, K4B) e Kinder V (K5A, K5B) nos 4 campos maturativos da Rede Semper Altius.'
+                  : 'Acompanhamento do desenvolvimento infantil nas turmas de Kinder IV e Kinder V (Curitiba e Rio de Janeiro) nos 4 campos maturativos da Rede Semper Altius.'}
               </p>
 
               <ul className="mt-5 space-y-2 text-xs text-slate-600">

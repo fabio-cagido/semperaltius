@@ -1,14 +1,13 @@
 import {
+  ClassSummary,
   FieldKey,
   PautasDataset,
   SegmentoFilter,
   StudentEvaluated,
   StudentPending,
-  TurmaCode,
   TurmaFilter,
+  UnidadeFilter,
 } from '@/types/pautas';
-
-export const TURMA_LIST: TurmaCode[] = ['K4A', 'K4B', 'K5A', 'K5B'];
 
 export const FIELD_SHORT_LABELS: Record<FieldKey, string> = {
   postura: 'Postura e Motricidade',
@@ -24,50 +23,90 @@ export const FIELD_COLORS: Record<FieldKey, string> = {
   ludico_social: '#B91C1C',
 };
 
-export const TURMA_COLORS: Record<TurmaCode, string> = {
-  K4A: '#0F294A',
-  K4B: '#1E56A0',
-  K5A: '#0284C7',
-  K5B: '#B91C1C',
+const COLOR_PALETTE = [
+  '#0F294A',
+  '#1E56A0',
+  '#0284C7',
+  '#B91C1C',
+  '#0D9488',
+  '#D97706',
+  '#7C3AED',
+  '#059669',
+  '#DC2626',
+  '#4F46E5',
+];
+
+const FIXED_CLASS_COLORS: Record<string, string> = {
+  'Rio de Janeiro::K4A': '#0F294A',
+  'Rio de Janeiro::K4B': '#1E56A0',
+  'Rio de Janeiro::K5A': '#0284C7',
+  'Rio de Janeiro::K5B': '#B91C1C',
+  'Curitiba::K4AM': '#0F294A',
+  'Curitiba::K4BM': '#1E56A0',
+  'Curitiba::K4ATT': '#0D9488',
+  'Curitiba::K5A': '#0284C7',
+  'Curitiba::K5B': '#B91C1C',
+  'Curitiba::K5C': '#D97706',
 };
 
-export function getAllowedTurmas(segmento: SegmentoFilter): TurmaCode[] {
-  if (segmento === 'Kinder IV') return ['K4A', 'K4B'];
-  if (segmento === 'Kinder V') return ['K5A', 'K5B'];
-  return TURMA_LIST;
+export function getClassColor(classKey: string, index = 0): string {
+  return FIXED_CLASS_COLORS[classKey] || COLOR_PALETTE[index % COLOR_PALETTE.length];
+}
+
+export function formatClassLabel(cls: Pick<ClassSummary, 'turma' | 'unidade'>, includeUnidade: boolean): string {
+  if (!includeUnidade) return cls.turma;
+  const suffix = cls.unidade === 'Curitiba' ? 'CWB' : 'RJ';
+  return `${cls.turma} (${suffix})`;
+}
+
+export function getAvailableClasses(
+  data: PautasDataset,
+  unidade: UnidadeFilter,
+  segmento: SegmentoFilter
+): ClassSummary[] {
+  return Object.values(data.classes).filter((cls) => {
+    if (unidade !== 'Todas' && cls.unidade !== unidade) return false;
+    if (segmento !== 'Todos' && cls.segmento !== segmento) return false;
+    return true;
+  });
 }
 
 export function filterStudents(
   students: StudentEvaluated[],
+  unidade: UnidadeFilter,
   segmento: SegmentoFilter,
-  turma: TurmaFilter
+  turmaKey: TurmaFilter
 ): StudentEvaluated[] {
   return students.filter((s) => {
+    if (unidade !== 'Todas' && s.unidade !== unidade) return false;
     if (segmento !== 'Todos' && s.segmento !== segmento) return false;
-    if (turma !== 'Todas' && s.turma !== turma) return false;
+    if (turmaKey !== 'Todas' && s.turmaKey !== turmaKey) return false;
     return true;
   });
 }
 
 export function filterPending(
   pending: StudentPending[],
+  unidade: UnidadeFilter,
   segmento: SegmentoFilter,
-  turma: TurmaFilter
+  turmaKey: TurmaFilter
 ): StudentPending[] {
   return pending.filter((s) => {
+    if (unidade !== 'Todas' && s.unidade !== unidade) return false;
     if (segmento !== 'Todos' && s.segmento !== segmento) return false;
-    if (turma !== 'Todas' && s.turma !== turma) return false;
+    if (turmaKey !== 'Todas' && s.turmaKey !== turmaKey) return false;
     return true;
   });
 }
 
 export function computeFilteredSummary(
   data: PautasDataset,
+  unidade: UnidadeFilter,
   segmento: SegmentoFilter,
-  turma: TurmaFilter
+  turmaKey: TurmaFilter
 ) {
-  const students = filterStudents(data.students, segmento, turma);
-  const pending = filterPending(data.pendingStudents, segmento, turma);
+  const students = filterStudents(data.students, unidade, segmento, turmaKey);
+  const pending = filterPending(data.pendingStudents, unidade, segmento, turmaKey);
 
   const count = students.length;
   const overallAvg =
@@ -77,13 +116,12 @@ export function computeFilteredSummary(
 
   const fieldAvgs = {} as Record<FieldKey, number>;
   for (const field of data.metadata.fields) {
+    const validPcts = students
+      .map((s) => s.fields[field.key].pct)
+      .filter((p): p is number => p !== null);
     fieldAvgs[field.key] =
-      count > 0
-        ? Number(
-            (
-              students.reduce((acc, s) => acc + s.fields[field.key].pct, 0) / count
-            ).toFixed(1)
-          )
+      validPcts.length > 0
+        ? Number((validPcts.reduce((acc, p) => acc + p, 0) / validPcts.length).toFixed(1))
         : 0;
   }
 

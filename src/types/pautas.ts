@@ -1,8 +1,10 @@
 export type FieldKey = 'postura' | 'linguagem' | 'visomotora' | 'ludico_social';
 
+export type UnidadeName = 'Curitiba' | 'Rio de Janeiro';
+export type UnidadeFilter = 'Todas' | UnidadeName;
 export type SegmentoFilter = 'Todos' | 'Kinder IV' | 'Kinder V';
-export type TurmaCode = 'K4A' | 'K4B' | 'K5A' | 'K5B';
-export type TurmaFilter = 'Todas' | TurmaCode;
+export type TurmaCode = string;
+export type TurmaFilter = 'Todas' | string;
 
 export interface FieldMeta {
   key: FieldKey;
@@ -13,13 +15,15 @@ export interface FieldMeta {
 export interface StudentFieldStat {
   achieved: number;
   total: number;
-  pct: number;
+  pct: number | null;
 }
 
 export interface StudentEvaluated {
   id: string;
   name: string;
+  unidade: UnidadeName;
   turma: TurmaCode;
+  turmaKey: string;
   segmento: 'Kinder IV' | 'Kinder V';
   age: number | null;
   status: 'evaluated';
@@ -33,9 +37,11 @@ export interface StudentEvaluated {
 export interface StudentPending {
   id: string;
   name: string;
+  unidade: UnidadeName;
   turma: TurmaCode;
+  turmaKey: string;
   segmento: 'Kinder IV' | 'Kinder V';
-  age: null;
+  age: number | null;
   status: 'pending';
 }
 
@@ -53,6 +59,8 @@ export interface SkillStat {
 }
 
 export interface ClassSummary {
+  key: string;
+  unidade: UnidadeName;
   turma: TurmaCode;
   segmento: 'Kinder IV' | 'Kinder V';
   evaluatedCount: number;
@@ -71,10 +79,18 @@ export interface SegmentSummary {
   fieldAvgs: Record<FieldKey, number>;
 }
 
+export interface UnidadeSummary {
+  unidade: UnidadeName;
+  evaluatedCount: number;
+  pendingCount: number;
+  overallAvg: number;
+  fieldAvgs: Record<FieldKey, number>;
+}
+
 export interface PautasDataset {
   metadata: {
     instrumento: string;
-    unidade: string;
+    unidades: UnidadeName[];
     rede: string;
     fields: FieldMeta[];
   };
@@ -84,8 +100,9 @@ export interface PautasDataset {
     overallAvg: number;
     fieldAvgs: Record<FieldKey, number>;
   };
+  byUnidade: Record<UnidadeName, UnidadeSummary>;
   segments: Record<'Kinder IV' | 'Kinder V', SegmentSummary>;
-  classes: Record<TurmaCode, ClassSummary>;
+  classes: Record<string, ClassSummary>;
   students: StudentEvaluated[];
   pendingStudents: StudentPending[];
 }

@@ -36,7 +36,7 @@ export default function Home() {
         const parsed = JSON.parse(stored) as User;
         setCurrentUser(parsed);
         setUnidade(parsed.defaultUnit);
-        setSelectedModule(parsed.role === 'unit_curitiba' ? 'avaliacao' : 'hub');
+        setSelectedModule('hub');
       }
     } catch (e) {
       console.error('Failed to load session', e);
@@ -49,7 +49,7 @@ export default function Home() {
   const handleLoginSuccess = (user: User) => {
     setCurrentUser(user);
     setUnidade(user.defaultUnit);
-    setSelectedModule(user.role === 'unit_curitiba' ? 'avaliacao' : 'hub');
+    setSelectedModule('hub');
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
     } catch (e) {
@@ -95,8 +95,7 @@ export default function Home() {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   }
 
-  const hasHubAccess =
-    currentUser.role === 'admin' || currentUser.role === 'unit_rio';
+  const hasHubAccess = true;
 
   if (hasHubAccess && selectedModule === 'hub') {
     return (

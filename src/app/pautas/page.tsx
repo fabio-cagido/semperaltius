@@ -7,9 +7,10 @@ import {
   PautasDataset,
   SegmentoFilter,
   TurmaFilter,
+  UnidadeFilter,
 } from '@/types/pautas';
 import { User } from '@/types/auth';
-import { computeFilteredSummary, getAllowedTurmas } from '@/lib/pautasUtils';
+import { computeFilteredSummary, getAvailableClasses } from '@/lib/pautasUtils';
 import Header from '@/components/pautas/Header';
 import TabsNav, { DashboardTab } from '@/components/pautas/TabsNav';
 import CenarioGeralView from '@/components/pautas/CenarioGeralView';
@@ -20,10 +21,24 @@ import LoginScreen from '@/components/LoginScreen';
 const STORAGE_KEY = 'everest_auth_user_2026';
 const dataset = rawData as unknown as PautasDataset;
 
+function getAllowedUnidadesForUser(user: User | null): UnidadeFilter[] {
+  if (!user) return ['Todas', 'Curitiba', 'Rio de Janeiro'];
+  if (user.role === 'unit_curitiba') return ['Curitiba'];
+  if (user.role === 'unit_rio') return ['Rio de Janeiro'];
+  return ['Todas', 'Curitiba', 'Rio de Janeiro'];
+}
+
+function getDefaultUnidadeForUser(user: User): UnidadeFilter {
+  if (user.role === 'unit_curitiba') return 'Curitiba';
+  if (user.role === 'unit_rio') return 'Rio de Janeiro';
+  return 'Todas';
+}
+
 export default function PautasPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [unidade, setUnidade] = useState<UnidadeFilter>('Todas');
   const [segmento, setSegmento] = useState<SegmentoFilter>('Todos');
   const [turma, setTurma] = useState<TurmaFilter>('Todas');
   const [activeTab, setActiveTab] = useState<DashboardTab>('geral');
@@ -33,18 +48,15 @@ export default function PautasPage() {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as User;
-        if (parsed.role === 'unit_curitiba') {
-          router.replace('/');
-          return;
-        }
         setCurrentUser(parsed);
+        setUnidade(getDefaultUnidadeForUser(parsed));
       }
     } catch (e) {
       console.error('Failed to load session', e);
     } finally {
       setIsInitializing(false);
     }
-  }, [router]);
+  }, []);
 
   const handleLoginSuccess = (user: User) => {
     try {
@@ -52,11 +64,10 @@ export default function PautasPage() {
     } catch (e) {
       console.error('Failed to save session', e);
     }
-    if (user.role === 'unit_curitiba') {
-      router.replace('/');
-      return;
-    }
     setCurrentUser(user);
+    setUnidade(getDefaultUnidadeForUser(user));
+    setSegmento('Todos');
+    setTurma('Todas');
   };
 
   const handleLogout = () => {
@@ -69,11 +80,27 @@ export default function PautasPage() {
     router.replace('/');
   };
 
+  const allowedUnidades = useMemo(
+    () => getAllowedUnidadesForUser(currentUser),
+    [currentUser]
+  );
+
+  const handleChangeUnidade = (newUnidade: UnidadeFilter) => {
+    if (!allowedUnidades.includes(newUnidade)) return;
+    setUnidade(newUnidade);
+    if (turma !== 'Todas') {
+      const allowed = getAvailableClasses(dataset, newUnidade, segmento);
+      if (!allowed.some((c) => c.key === turma)) {
+        setTurma('Todas');
+      }
+    }
+  };
+
   const handleChangeSegmento = (newSeg: SegmentoFilter) => {
     setSegmento(newSeg);
     if (turma !== 'Todas') {
-      const allowed = getAllowedTurmas(newSeg);
-      if (!allowed.includes(turma)) {
+      const allowed = getAvailableClasses(dataset, unidade, newSeg);
+      if (!allowed.some((c) => c.key === turma)) {
         setTurma('Todas');
       }
     }
@@ -84,8 +111,8 @@ export default function PautasPage() {
   };
 
   const filteredSummary = useMemo(
-    () => computeFilteredSummary(dataset, segmento, turma),
-    [segmento, turma]
+    () => computeFilteredSummary(dataset, unidade, segmento, turma),
+    [unidade, segmento, turma]
   );
 
   if (isInitializing) {
@@ -105,12 +132,13 @@ export default function PautasPage() {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   }
 
-  const hasHubAccess =
-    currentUser.role === 'admin' || currentUser.role === 'unit_rio';
-
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] print:bg-white">
       <Header
+        data={dataset}
+        unidade={unidade}
+        allowedUnidades={allowedUnidades}
+        onChangeUnidade={handleChangeUnidade}
         segmento={segmento}
         onChangeSegmento={handleChangeSegmento}
         turma={turma}
@@ -118,7 +146,7 @@ export default function PautasPage() {
         evaluatedCount={filteredSummary.evaluatedCount}
         pendingCount={filteredSummary.pendingCount}
         overallAvg={filteredSummary.overallAvg}
-        showPortalBack={hasHubAccess}
+        showPortalBack={true}
         currentUser={currentUser}
         onLogout={handleLogout}
       />
@@ -129,6 +157,7 @@ export default function PautasPage() {
         {activeTab === 'geral' && (
           <CenarioGeralView
             data={dataset}
+            unidade={unidade}
             segmento={segmento}
             turma={turma}
           />
@@ -136,6 +165,7 @@ export default function PautasPage() {
         {activeTab === 'turmas' && (
           <TurmasHabilidadesView
             data={dataset}
+            unidade={unidade}
             segmento={segmento}
             turma={turma}
           />
@@ -143,6 +173,7 @@ export default function PautasPage() {
         {activeTab === 'individual' && (
           <VisaoIndividualView
             data={dataset}
+            unidade={unidade}
             segmento={segmento}
             turma={turma}
           />
@@ -152,7 +183,10 @@ export default function PautasPage() {
       <footer className="bg-white border-t border-slate-200 py-4 mt-8 no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            <strong>Colégio Everest • Rio de Janeiro</strong> — Rede de Colégios Semper Altius
+            <strong>
+              Colégio Everest • {unidade === 'Todas' ? 'Curitiba & Rio de Janeiro' : unidade}
+            </strong>{' '}
+            — Rede de Colégios Semper Altius
           </span>
           <span>
             Conectado como <strong className="text-slate-700">{currentUser.name}</strong> ({currentUser.unitLabel})

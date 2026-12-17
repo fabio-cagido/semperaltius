@@ -2,14 +2,20 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ClassSummary,
   FieldKey,
   PautasDataset,
   SegmentoFilter,
   SkillStat,
-  TurmaCode,
   TurmaFilter,
+  UnidadeFilter,
 } from '@/types/pautas';
-import { getHeatmapCellStyle, TURMA_COLORS } from '@/lib/pautasUtils';
+import {
+  formatClassLabel,
+  getAvailableClasses,
+  getClassColor,
+  getHeatmapCellStyle,
+} from '@/lib/pautasUtils';
 import {
   AlertCircle,
   ArrowUpDown,
@@ -30,12 +36,14 @@ import {
 
 interface TurmasHabilidadesViewProps {
   data: PautasDataset;
+  unidade: UnidadeFilter;
   segmento: SegmentoFilter;
   turma: TurmaFilter;
 }
 
 export default function TurmasHabilidadesView({
   data,
+  unidade,
   segmento,
   turma,
 }: TurmasHabilidadesViewProps) {
@@ -43,67 +51,74 @@ export default function TurmasHabilidadesView({
   const [fieldFilter, setFieldFilter] = useState<FieldKey | 'all'>('all');
   const [sortByLowest, setSortByLowest] = useState<boolean>(false);
 
+  const showUnidadeSuffix = unidade === 'Todas';
+
+  const k4Classes: ClassSummary[] = useMemo(
+    () => getAvailableClasses(data, unidade, 'Kinder IV'),
+    [data, unidade]
+  );
+
+  const k5Classes: ClassSummary[] = useMemo(
+    () => getAvailableClasses(data, unidade, 'Kinder V'),
+    [data, unidade]
+  );
+
   // Sync instrument selector with global filter
   useEffect(() => {
-    if (segmento === 'Kinder IV' || turma === 'K4A' || turma === 'K4B') {
+    if (segmento === 'Kinder IV') {
       setActiveInstrument('Kinder IV');
-    } else if (segmento === 'Kinder V' || turma === 'K5A' || turma === 'K5B') {
+    } else if (segmento === 'Kinder V') {
       setActiveInstrument('Kinder V');
+    } else if (turma !== 'Todas') {
+      const cls = data.classes[turma];
+      if (cls) setActiveInstrument(cls.segmento);
     }
-  }, [segmento, turma]);
+  }, [segmento, turma, data.classes]);
 
-  const radarK4Data = useMemo(() => {
-    return data.metadata.fields.map((f) => ({
-      campo:
-        f.key === 'postura'
-          ? 'Postura'
-          : f.key === 'linguagem'
-          ? 'Linguagem'
-          : f.key === 'visomotora'
-          ? 'Visomotora'
-          : 'Lúdico Social',
-      K4A: data.classes.K4A.fieldAvgs[f.key],
-      K4B: data.classes.K4B.fieldAvgs[f.key],
-    }));
-  }, [data]);
+  const buildRadarData = (classesList: ClassSummary[]) =>
+    data.metadata.fields.map((f) => {
+      const row: Record<string, string | number> = {
+        campo:
+          f.key === 'postura'
+            ? 'Postura'
+            : f.key === 'linguagem'
+            ? 'Linguagem'
+            : f.key === 'visomotora'
+            ? 'Visomotora'
+            : 'Lúdico Social',
+      };
+      for (const cls of classesList) {
+        row[cls.key] = cls.fieldAvgs[f.key];
+      }
+      return row;
+    });
 
-  const radarK5Data = useMemo(() => {
-    return data.metadata.fields.map((f) => ({
-      campo:
-        f.key === 'postura'
-          ? 'Postura'
-          : f.key === 'linguagem'
-          ? 'Linguagem'
-          : f.key === 'visomotora'
-          ? 'Visomotora'
-          : 'Lúdico Social',
-      K5A: data.classes.K5A.fieldAvgs[f.key],
-      K5B: data.classes.K5B.fieldAvgs[f.key],
-    }));
-  }, [data]);
+  const radarK4Data = useMemo(() => buildRadarData(k4Classes), [data, k4Classes]);
+  const radarK5Data = useMemo(() => buildRadarData(k5Classes), [data, k5Classes]);
 
-  const instrumentTurmas: [TurmaCode, TurmaCode] =
-    activeInstrument === 'Kinder IV' ? ['K4A', 'K4B'] : ['K5A', 'K5B'];
+  const instrumentClasses: ClassSummary[] =
+    activeInstrument === 'Kinder IV' ? k4Classes : k5Classes;
 
-  const selectedTurmasForRank: TurmaCode[] = useMemo(() => {
-    if (turma !== 'Todas' && instrumentTurmas.includes(turma)) {
-      return [turma];
+  const selectedClassesForRank: ClassSummary[] = useMemo(() => {
+    if (turma !== 'Todas' && instrumentClasses.some((c) => c.key === turma)) {
+      return instrumentClasses.filter((c) => c.key === turma);
     }
-    return instrumentTurmas;
-  }, [turma, instrumentTurmas]);
+    return instrumentClasses;
+  }, [turma, instrumentClasses]);
 
-  // Aggregate skill stats across selectedTurmasForRank
+  // Aggregate skill stats across selectedClassesForRank
   const aggregatedSkills = useMemo(() => {
-    const baseSkills = data.classes[instrumentTurmas[0]].skills;
+    if (instrumentClasses.length === 0) return [];
+    const baseSkills = instrumentClasses[0].skills;
     return baseSkills.map((baseSkill, idx) => {
       let achieved = 0;
       let total = 0;
       const perTurma: Record<string, SkillStat> = {};
 
-      for (const t of instrumentTurmas) {
-        const s = data.classes[t].skills[idx];
-        perTurma[t] = s;
-        if (selectedTurmasForRank.includes(t)) {
+      for (const cls of instrumentClasses) {
+        const s = cls.skills[idx];
+        perTurma[cls.key] = s;
+        if (selectedClassesForRank.some((c) => c.key === cls.key)) {
           achieved += s.achievedCount;
           total += s.totalResponses;
         }
@@ -118,16 +133,18 @@ export default function TurmasHabilidadesView({
         perTurma,
       };
     });
-  }, [data, instrumentTurmas, selectedTurmasForRank]);
+  }, [instrumentClasses, selectedClassesForRank]);
 
   const top5Skills = useMemo(() => {
     return [...aggregatedSkills]
+      .filter((s) => s.totalResponses > 0)
       .sort((a, b) => b.pct - a.pct || a.code.localeCompare(b.code))
       .slice(0, 5);
   }, [aggregatedSkills]);
 
   const bottom5Skills = useMemo(() => {
     return [...aggregatedSkills]
+      .filter((s) => s.totalResponses > 0)
       .sort((a, b) => a.pct - b.pct || a.code.localeCompare(b.code))
       .slice(0, 5);
   }, [aggregatedSkills]);
@@ -143,8 +160,8 @@ export default function TurmasHabilidadesView({
     return filtered;
   }, [aggregatedSkills, fieldFilter, sortByLowest]);
 
-  const showK4Radar = segmento === 'Todos' || segmento === 'Kinder IV';
-  const showK5Radar = segmento === 'Todos' || segmento === 'Kinder V';
+  const showK4Radar = (segmento === 'Todos' || segmento === 'Kinder IV') && k4Classes.length > 0;
+  const showK5Radar = (segmento === 'Todos' || segmento === 'Kinder V') && k5Classes.length > 0;
 
   return (
     <div className="space-y-6">
@@ -159,7 +176,8 @@ export default function TurmasHabilidadesView({
             <div className="flex items-center justify-between mb-2">
               <div>
                 <h2 className="text-base font-bold text-everest-navy">
-                  Comparativo Radar — Kinder IV (K4A vs. K4B)
+                  Comparativo Radar — Kinder IV (
+                  {k4Classes.map((c) => formatClassLabel(c, showUnidadeSuffix)).join(' vs. ')})
                 </h2>
                 <p className="text-xs text-slate-500">
                   Equilíbrio entre os 4 campos de desenvolvimento (0% a 100%)
@@ -182,22 +200,20 @@ export default function TurmasHabilidadesView({
                     domain={[0, 100]}
                     tick={{ fill: '#64748B', fontSize: 10 }}
                   />
-                  <Radar
-                    name="Turma K4A"
-                    dataKey="K4A"
-                    stroke={TURMA_COLORS.K4A}
-                    fill={TURMA_COLORS.K4A}
-                    fillOpacity={0.22}
-                    strokeWidth={2.5}
-                  />
-                  <Radar
-                    name="Turma K4B"
-                    dataKey="K4B"
-                    stroke={TURMA_COLORS.K4B}
-                    fill={TURMA_COLORS.K4B}
-                    fillOpacity={0.18}
-                    strokeWidth={2.5}
-                  />
+                  {k4Classes.map((cls, idx) => {
+                    const color = getClassColor(cls.key, idx);
+                    return (
+                      <Radar
+                        key={cls.key}
+                        name={`Turma ${formatClassLabel(cls, showUnidadeSuffix)}`}
+                        dataKey={cls.key}
+                        stroke={color}
+                        fill={color}
+                        fillOpacity={0.18}
+                        strokeWidth={2.5}
+                      />
+                    );
+                  })}
                   <Tooltip
                     formatter={(val: number) => `${val.toFixed(1)}%`}
                     contentStyle={{
@@ -218,7 +234,8 @@ export default function TurmasHabilidadesView({
             <div className="flex items-center justify-between mb-2">
               <div>
                 <h2 className="text-base font-bold text-everest-navy">
-                  Comparativo Radar — Kinder V (K5A vs. K5B)
+                  Comparativo Radar — Kinder V (
+                  {k5Classes.map((c) => formatClassLabel(c, showUnidadeSuffix)).join(' vs. ')})
                 </h2>
                 <p className="text-xs text-slate-500">
                   Equilíbrio entre os 4 campos de desenvolvimento (0% a 100%)
@@ -241,22 +258,20 @@ export default function TurmasHabilidadesView({
                     domain={[0, 100]}
                     tick={{ fill: '#64748B', fontSize: 10 }}
                   />
-                  <Radar
-                    name="Turma K5A"
-                    dataKey="K5A"
-                    stroke={TURMA_COLORS.K5A}
-                    fill={TURMA_COLORS.K5A}
-                    fillOpacity={0.22}
-                    strokeWidth={2.5}
-                  />
-                  <Radar
-                    name="Turma K5B"
-                    dataKey="K5B"
-                    stroke={TURMA_COLORS.K5B}
-                    fill={TURMA_COLORS.K5B}
-                    fillOpacity={0.15}
-                    strokeWidth={2.5}
-                  />
+                  {k5Classes.map((cls, idx) => {
+                    const color = getClassColor(cls.key, idx);
+                    return (
+                      <Radar
+                        key={cls.key}
+                        name={`Turma ${formatClassLabel(cls, showUnidadeSuffix)}`}
+                        dataKey={cls.key}
+                        stroke={color}
+                        fill={color}
+                        fillOpacity={0.18}
+                        strokeWidth={2.5}
+                      />
+                    );
+                  })}
                   <Tooltip
                     formatter={(val: number) => `${val.toFixed(1)}%`}
                     contentStyle={{
@@ -278,9 +293,11 @@ export default function TurmasHabilidadesView({
         <div>
           <h3 className="text-sm font-bold text-everest-navy">
             Detalhamento por Habilidade —{' '}
-            {turma !== 'Todas' && instrumentTurmas.includes(turma)
-              ? `Turma ${turma} (${activeInstrument})`
-              : `${activeInstrument} (${instrumentTurmas.join(' + ')})`}
+            {selectedClassesForRank.length === 1
+              ? `Turma ${formatClassLabel(selectedClassesForRank[0], showUnidadeSuffix)} (${activeInstrument})`
+              : `${activeInstrument} (${instrumentClasses
+                  .map((c) => formatClassLabel(c, showUnidadeSuffix))
+                  .join(' + ')})`}
           </h3>
           <p className="text-xs text-slate-500">
             Descrições oficiais extraídas dos comentários das células do cabeçalho da planilha
@@ -425,7 +442,6 @@ export default function TurmasHabilidadesView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Field Filter */}
             <select
               value={fieldFilter}
               onChange={(e) => setFieldFilter(e.target.value as FieldKey | 'all')}
@@ -439,7 +455,6 @@ export default function TurmasHabilidadesView({
               ))}
             </select>
 
-            {/* Sort Toggle */}
             <button
               onClick={() => setSortByLowest(!sortByLowest)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
@@ -481,12 +496,12 @@ export default function TurmasHabilidadesView({
                 <th className="px-4 py-3 font-bold w-20">Código</th>
                 <th className="px-4 py-3 font-bold w-44">Campo</th>
                 <th className="px-4 py-3 font-bold">Descrição da Habilidade (Comentário)</th>
-                {instrumentTurmas.map((t) => (
-                  <th key={t} className="px-3 py-3 font-bold text-center w-28">
-                    {t}
+                {instrumentClasses.map((cls) => (
+                  <th key={cls.key} className="px-3 py-3 font-bold text-center w-24">
+                    {formatClassLabel(cls, showUnidadeSuffix)}
                   </th>
                 ))}
-                <th className="px-3 py-3 font-bold text-center w-28">Segmento</th>
+                <th className="px-3 py-3 font-bold text-center w-24">Recorte</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -499,21 +514,27 @@ export default function TurmasHabilidadesView({
                     {skill.fieldLabel}
                   </td>
                   <td className="px-4 py-2.5 text-slate-800">{skill.description}</td>
-                  {instrumentTurmas.map((t) => {
-                    const st = skill.perTurma[t];
+                  {instrumentClasses.map((cls) => {
+                    const st = skill.perTurma[cls.key];
                     return (
-                      <td key={t} className="px-3 py-2 text-center">
-                        <div
-                          className={`rounded-md py-1 px-2 font-bold ${getHeatmapCellStyle(
-                            st.pct
-                          )}`}
-                          title={`${st.achievedCount}/${st.totalResponses} alunos com 'S'`}
-                        >
-                          {st.pct.toFixed(0)}%
-                          <span className="block text-[10px] font-normal opacity-85">
-                            ({st.achievedCount}/{st.totalResponses})
-                          </span>
-                        </div>
+                      <td key={cls.key} className="px-3 py-2 text-center">
+                        {st.totalResponses > 0 ? (
+                          <div
+                            className={`rounded-md py-1 px-2 font-bold ${getHeatmapCellStyle(
+                              st.pct
+                            )}`}
+                            title={`${st.achievedCount}/${st.totalResponses} alunos com 'S'`}
+                          >
+                            {st.pct.toFixed(0)}%
+                            <span className="block text-[10px] font-normal opacity-85">
+                              ({st.achievedCount}/{st.totalResponses})
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="rounded-md py-1 px-2 text-slate-400 bg-slate-50 border border-slate-200">
+                            —
+                          </div>
+                        )}
                       </td>
                     );
                   })}
