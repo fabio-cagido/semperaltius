@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Avaliação Institucional 360º (2026) | Colégios Everest",
+  title: "Plataforma Unificada Semper Altius | Colégios Everest",
   description: "Dashboard Executivo da Avaliação Institucional 360º da Rede de Colégios Semper Altius - Unidades Curitiba e Rio de Janeiro",
 };
 

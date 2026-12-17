@@ -88,7 +88,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             Rede de Colégios Semper Altius
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Avaliação Institucional 360º
+            Plataforma Unificada Semper Altius
           </h1>
           <p className="text-xs text-blue-200/80 mt-1">
             Ciclo 2026 • Curitiba &amp; Rio de Janeiro
