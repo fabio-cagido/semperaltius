@@ -1117,6 +1117,14 @@ def run():
             if r.get('nome') == 'Fernando Pisani de Azevedo' and r.get('src') == 'EI_F1':
                 r['segmento'] = 'EFII'
 
+            # Fix Rayane da Costa Padilha Cavalcante & Larissa Souza Rosa Farinazzo leader -> Malena Areal Calvano Souza
+            if r.get('nome') in ('Rayane da Costa Padilha Cavalcante', 'Larissa Souza Rosa Farinazzo'):
+                r['lider_raw'] = 'Malena Areal Calvano Souza'
+
+            # Fix Sabrina Mendes Lang leader -> Fernanda Macena Siqueira
+            if r.get('nome') == 'Sabrina Mendes Lang':
+                r['lider_raw'] = 'Fernanda Macena Siqueira'
+
             # Strict safeguard: EI and EFI never have student (Alunos) evaluations
             if r.get('segmento') in ('EI', 'EFI'):
                 r['dos_subordinados'] = None

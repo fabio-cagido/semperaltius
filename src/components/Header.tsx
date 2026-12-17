@@ -3,7 +3,7 @@
 import React from 'react';
 import { UnidadeScope } from '@/types/dashboard';
 import { User } from '@/types/auth';
-import { Building2, Printer, Users, TrendingUp, LogOut, Lock, Shield } from 'lucide-react';
+import { Building2, Printer, Users, TrendingUp, LogOut, Lock, Shield, ArrowLeft } from 'lucide-react';
 
 interface HeaderProps {
   unidade: UnidadeScope;
@@ -12,6 +12,7 @@ interface HeaderProps {
   mediaGeral: number;
   currentUser: User | null;
   onLogout: () => void;
+  onBackToPortal?: () => void;
 }
 
 export default function Header({
@@ -21,6 +22,7 @@ export default function Header({
   mediaGeral,
   currentUser,
   onLogout,
+  onBackToPortal,
 }: HeaderProps) {
   const isSingleUnit = currentUser && currentUser.allowedUnits.length === 1;
 
@@ -135,6 +137,18 @@ export default function Header({
             >
               <Printer className="w-4 h-4" />
             </button>
+
+            {/* Back to Portal Hub (only for Direção Geral / Rio de Janeiro) */}
+            {onBackToPortal && (
+              <button
+                onClick={onBackToPortal}
+                title="Voltar ao Portal Unificado"
+                className="no-print flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-blue-100 hover:text-white transition-colors border border-white/15 text-xs font-semibold"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Voltar ao Portal</span>
+              </button>
+            )}
 
             {/* User Session & Logout */}
             {currentUser && (

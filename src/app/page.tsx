@@ -12,6 +12,7 @@ import ExploradorQuesitosView from '@/components/ExploradorQuesitosView';
 import TabelaAvaliadosView from '@/components/TabelaAvaliadosView';
 import RelatoriosIndividuaisView from '@/components/RelatoriosIndividuaisView';
 import LoginScreen from '@/components/LoginScreen';
+import PortalHub from '@/components/PortalHub';
 
 import dashboardJson from '@/data/dashboard_data.json';
 import { DashboardData, UnidadeScope } from '@/types/dashboard';
@@ -25,6 +26,7 @@ export default function Home() {
   const [isInitializing, setIsInitializing] = useState(true);
   const [unidade, setUnidade] = useState<UnidadeScope>('Todas');
   const [activeTab, setActiveTab] = useState<ActiveTab>('cenario');
+  const [selectedModule, setSelectedModule] = useState<'hub' | 'avaliacao'>('hub');
 
   // Load user session from localStorage on initial render
   useEffect(() => {
@@ -34,6 +36,7 @@ export default function Home() {
         const parsed = JSON.parse(stored) as User;
         setCurrentUser(parsed);
         setUnidade(parsed.defaultUnit);
+        setSelectedModule(parsed.role === 'unit_curitiba' ? 'avaliacao' : 'hub');
       }
     } catch (e) {
       console.error('Failed to load session', e);
@@ -46,6 +49,7 @@ export default function Home() {
   const handleLoginSuccess = (user: User) => {
     setCurrentUser(user);
     setUnidade(user.defaultUnit);
+    setSelectedModule(user.role === 'unit_curitiba' ? 'avaliacao' : 'hub');
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
     } catch (e) {
@@ -56,6 +60,7 @@ export default function Home() {
   // Handle Logout
   const handleLogout = () => {
     setCurrentUser(null);
+    setSelectedModule('hub');
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (e) {
@@ -90,6 +95,19 @@ export default function Home() {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   }
 
+  const hasHubAccess =
+    currentUser.role === 'admin' || currentUser.role === 'unit_rio';
+
+  if (hasHubAccess && selectedModule === 'hub') {
+    return (
+      <PortalHub
+        currentUser={currentUser}
+        onSelectAvaliacaoDocente={() => setSelectedModule('avaliacao')}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
   // Active analytics slice based on selected unit
   const activeAnalytics = data.scopes[unidade];
 
@@ -104,6 +122,7 @@ export default function Home() {
         mediaGeral={activeAnalytics.kpis.media_geral}
         currentUser={currentUser}
         onLogout={handleLogout}
+        onBackToPortal={hasHubAccess ? () => setSelectedModule('hub') : undefined}
       />
 
       {/* Tabs Navigation Bar */}
