@@ -11,6 +11,7 @@ import GestaoEspecialistasView from '@/components/GestaoEspecialistasView';
 import ExploradorQuesitosView from '@/components/ExploradorQuesitosView';
 import TabelaAvaliadosView from '@/components/TabelaAvaliadosView';
 import RelatoriosIndividuaisView from '@/components/RelatoriosIndividuaisView';
+import ProgressoFeedbacksView from '@/components/ProgressoFeedbacksView';
 import LoginScreen from '@/components/LoginScreen';
 import PortalHub from '@/components/PortalHub';
 
@@ -186,6 +187,13 @@ export default function Home() {
 
         {activeTab === 'relatorios' && (
           <RelatoriosIndividuaisView
+            data={data}
+            unidade={unidade}
+          />
+        )}
+
+        {activeTab === 'progresso_feedbacks' && (
+          <ProgressoFeedbacksView
             data={data}
             unidade={unidade}
           />

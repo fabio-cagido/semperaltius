@@ -9,10 +9,11 @@ import {
   Briefcase,
   Search,
   Users,
-  FileText
+  FileText,
+  CheckSquare
 } from 'lucide-react';
 
-export type ActiveTab = 'cenario' | 'ciclos' | 'analise360' | 'comparativo' | 'gestao' | 'explorador' | 'tabela' | 'relatorios';
+export type ActiveTab = 'cenario' | 'ciclos' | 'analise360' | 'comparativo' | 'gestao' | 'explorador' | 'tabela' | 'relatorios' | 'progresso_feedbacks';
 
 interface TabsNavProps {
   activeTab: ActiveTab;
@@ -68,6 +69,12 @@ export default function TabsNav({ activeTab, setActiveTab }: TabsNavProps) {
       label: 'Relatórios Individuais',
       sublabel: 'Devolutiva & Impressão PDF',
       icon: FileText,
+    },
+    {
+      id: 'progresso_feedbacks' as ActiveTab,
+      label: 'Progresso de Feedbacks',
+      sublabel: 'Acompanhamento por Líder',
+      icon: CheckSquare,
     },
   ];
 
